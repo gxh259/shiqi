@@ -24,7 +24,7 @@ final class RestOverlayController:NSObject {
  var isActive:Bool{mode != nil}
  init(onFinish:@escaping ()->Void){self.onFinish=onFinish;super.init();observer=NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main){[weak self] _ in guard let self=self,self.isActive else{return};self.buildWindows(frames:NSScreen.screens.map{$0.frame},present:true)}}
  deinit{timer?.invalidate();if let observer=observer{NotificationCenter.default.removeObserver(observer)};if let keyMonitor=keyMonitor{NSEvent.removeMonitor(keyMonitor)}}
- func start(seconds:Int,image:NSImage?,poem:String,present:Bool=true,frames:[NSRect]?=nil){begin(mode:.rest,seconds:seconds,image:image,poem:poem,present:present,frames:frames)}
+ func start(seconds:Int,image:NSImage?,present:Bool=true,frames:[NSRect]?=nil){begin(mode:.rest,seconds:seconds,image:image,poem:"",present:present,frames:frames)}
  func startScreensaver(image:NSImage?,poem:String,present:Bool=true,frames:[NSRect]?=nil){begin(mode:.screensaver,seconds:nil,image:image,poem:poem,present:present,frames:frames)}
  private func begin(mode:Mode,seconds:Int?,image:NSImage?,poem:String,present:Bool,frames:[NSRect]?){
   guard !isActive else{if present{windows.forEach{$0.orderFrontRegardless()}};return}
@@ -34,7 +34,7 @@ final class RestOverlayController:NSObject {
   keyMonitor=NSEvent.addLocalMonitorForEvents(matching:.keyDown){[weak self] event in guard event.keyCode==53,self?.isActive==true else{return event};self?.finish();return nil}
   if mode == .rest {let ticker=Timer(timeInterval:0.25,repeats:true){[weak self] _ in self?.tick()};timer=ticker;RunLoop.main.add(ticker,forMode:.common);tick()}
  }
- func updateScene(image:NSImage?,poem:String){self.image=image;self.poem=poem;if isActive{buildWindows(frames:NSScreen.screens.map{$0.frame},present:true)}}
+ func updateScene(image:NSImage?,poem:String){self.image=image;self.poem=mode == .screensaver ? poem : "";if isActive{buildWindows(frames:NSScreen.screens.map{$0.frame},present:true)}}
  func label(_ text:String,font:NSFont,color:NSColor=NSColor(calibratedWhite:0.98,alpha:1))->NSTextField {let view=NSTextField(wrappingLabelWithString:text);view.font=font;view.textColor=color;view.alignment = .center;view.maximumNumberOfLines=4;view.translatesAutoresizingMaskIntoConstraints=false;return view}
  func buildWindows(frames:[NSRect],present:Bool){
   stopVideo();windows.forEach{$0.orderOut(nil);$0.close()};windows=[];countdownLabels=[]
@@ -43,14 +43,47 @@ final class RestOverlayController:NSObject {
    let view=RestBackdrop(frame:NSRect(origin:.zero,size:frame.size),image:image);w.contentView=view
    if let url=videoOverride ?? ScreenSaverVideo.configuredURL{let video=NSView(frame:view.bounds);video.autoresizingMask=[.width,.height];video.wantsLayer=true;let player=AVQueuePlayer();player.isMuted=true;let looper=AVPlayerLooper(player:player,templateItem:AVPlayerItem(url:url));let layer=AVPlayerLayer(player:player);layer.frame=video.bounds;layer.autoresizingMask=[.layerWidthSizable,.layerHeightSizable];layer.videoGravity = .resizeAspectFill;video.layer?.addSublayer(layer);let shade=CALayer();shade.frame=video.bounds;shade.autoresizingMask=[.layerWidthSizable,.layerHeightSizable];shade.backgroundColor=NSColor.black.withAlphaComponent(0.35).cgColor;video.layer?.addSublayer(shade);view.addSubview(video);videoPlayers.append(player);videoLoopers.append(looper);player.play()}
    let title=label(mode == .rest ? "让眼睛放个假" : "一屏山水，一首诗",font:NSFont(name:"Songti SC",size:36) ?? .systemFont(ofSize:36))
-   let subtitle=label(mode == .rest ? "砖会一直有，先把自己照顾好。" : "偷得浮生半日闲。",font:.systemFont(ofSize:16),color:NSColor(calibratedWhite:0.95,alpha:0.85))
-   let caption=label("休息倒计时",font:.systemFont(ofSize:13,weight:.medium),color:NSColor(calibratedWhite:0.95,alpha:0.8))
-   let digits=label(RestCountdown.display(countdown?.remaining() ?? 0),font:.monospacedDigitSystemFont(ofSize:76,weight:.ultraLight));digits.setAccessibilityIdentifier("rest-countdown");if mode == .rest{countdownLabels.append(digits)}
-   let excerpt=poem.split(separator:"\n",omittingEmptySubsequences:true).prefix(4).joined(separator:"\n")
-   let poetry=label(String(excerpt.prefix(180)),font:NSFont(name:"Songti SC",size:19) ?? .systemFont(ofSize:19),color:NSColor(calibratedWhite:0.98,alpha:0.9))
+   var views:[NSView]=[title]
+   if mode == .rest {
+    let gaze=label("移开视线，望向约 6 米外的景物 20 秒",font:.systemFont(ofSize:24,weight:.medium))
+    let blink=label("放松肩膀，自然地眨几下眼睛",font:.systemFont(ofSize:20))
+    gaze.setAccessibilityIdentifier("rest-gaze")
+    blink.setAccessibilityIdentifier("rest-blink")
+    let digits=label(RestCountdown.display(countdown?.remaining() ?? 0),font:.monospacedDigitSystemFont(ofSize:68,weight:.light))
+    digits.setAccessibilityIdentifier("rest-countdown")
+    digits.setAccessibilityLabel("休息倒计时")
+    countdownLabels.append(digits)
+    views += [gaze,blink,digits]
+    for text in views.compactMap({$0 as? NSTextField}) {
+     text.wantsLayer=true
+     let shadow=NSShadow()
+     shadow.shadowColor=NSColor.black.withAlphaComponent(0.65)
+     shadow.shadowBlurRadius=6
+     shadow.shadowOffset=NSSize(width:0,height:-1)
+     text.shadow=shadow
+    }
+   } else {
+    let subtitle=label("偷得浮生半日闲。",font:.systemFont(ofSize:16),color:NSColor(calibratedWhite:0.95,alpha:0.85))
+    let excerpt=poem.split(separator:"\n",omittingEmptySubsequences:true).prefix(4).joined(separator:"\n")
+    let poetry=label(String(excerpt.prefix(180)),font:NSFont(name:"Songti SC",size:19) ?? .systemFont(ofSize:19),color:NSColor(calibratedWhite:0.98,alpha:0.9))
+    poetry.setAccessibilityIdentifier("saver-poem")
+    views += [subtitle,poetry]
+   }
    let button=NSButton(title:"继续搬砖",target:self,action:#selector(finish));button.bezelStyle = .rounded;button.controlSize = .large;button.font = .systemFont(ofSize:16,weight:.medium);button.translatesAutoresizingMaskIntoConstraints=false;button.setAccessibilityIdentifier("rest-resume")
    let hint=label(mode == .rest ? "按 Esc 也能返回 · 倒计时结束自动返回" : "按 Esc 返回桌面，或点击继续搬砖",font:.systemFont(ofSize:12),color:NSColor(calibratedWhite:1,alpha:0.65))
-   let views:[NSView]=mode == .rest ? [title,subtitle,caption,digits,poetry,button,hint] : [title,subtitle,poetry,button,hint];let stack=NSStackView(views:views);stack.orientation = .vertical;stack.alignment = .centerX;stack.spacing=16;stack.setCustomSpacing(30,after:subtitle);if mode == .rest{stack.setCustomSpacing(25,after:digits)};stack.setCustomSpacing(28,after:poetry);stack.translatesAutoresizingMaskIntoConstraints=false;view.addSubview(stack)
+   views += [button,hint]
+   let stack=NSStackView(views:views)
+   stack.orientation = .vertical
+   stack.alignment = .centerX
+   stack.spacing=16
+   if mode == .rest {
+    stack.setCustomSpacing(26,after:title)
+   } else {
+    stack.setCustomSpacing(30,after:views[1])
+    stack.setCustomSpacing(28,after:views[2])
+   }
+   stack.translatesAutoresizingMaskIntoConstraints=false
+   view.addSubview(stack)
    NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo:view.centerXAnchor),stack.centerYAnchor.constraint(equalTo:view.centerYAnchor),stack.widthAnchor.constraint(equalTo:view.widthAnchor,multiplier:0.78),button.widthAnchor.constraint(equalToConstant:180),button.heightAnchor.constraint(greaterThanOrEqualToConstant:38)])
    for text in views.compactMap({$0 as? NSTextField}){text.widthAnchor.constraint(lessThanOrEqualTo:stack.widthAnchor).isActive=true}
    windows.append(w);if present{w.orderFrontRegardless()}

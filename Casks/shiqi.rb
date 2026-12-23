@@ -1,6 +1,6 @@
 cask "shiqi" do
-  version "1.7.0"
-  sha256 "c651a0812bd334f041b2df436731e4ce45788194ce732cfa3b1857217263e6c7"
+  version "1.7.1"
+  sha256 "e491cf67e5bc536d75a08a6293fec8b52d453f54e54c73f95222e0c753ded7b4"
 
   url "https://github.com/gxh259/shiqi/releases/download/v#{version}/ShiQi-#{version}-universal.dmg"
   name "诗栖"
