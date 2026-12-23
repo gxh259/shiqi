@@ -4,6 +4,8 @@ macOS 桌面诗词壁纸应用。诗词直接融入壁纸，无独立黑框、�
 
 支持 macOS 13+，Intel 与 Apple Silicon 共用 Universal 2 安装包。
 
+![诗栖桌面效果图，雪景壁纸上叠印唐代崔郊的《赠婢》](docs/images/shiqi-desktop.png)
+
 ## 安装
 
 下载 [Release](https://github.com/gxh259/shiqi/releases/latest) 中的 DMG，将「诗栖.app」拖到 Applications。或：
